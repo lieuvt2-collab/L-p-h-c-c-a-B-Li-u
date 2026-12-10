@@ -1,0 +1,675 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'lieuvo532106@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidClassCode(code) {
+      return code is string && code.size() >= 3 && code.size() <= 24 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidBoundedList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() <= 60));
+    }
+
+    function isValidEmailList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() >= 3 && val[0].size() <= 120));
+    }
+
+    function isClassTeacher(classId) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/classes/$(classId))
+        && (
+          get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid
+          || (
+            'coTeacherEmails' in get(/databases/$(database)/documents/classes/$(classId)).data
+            && request.auth.token.email != null
+            && request.auth.token.email.lower() in get(/databases/$(database)/documents/classes/$(classId)).data.coTeacherEmails
+          )
+        );
+    }
+
+    // Entity validation helpers
+    function isValidUserProgress(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'seeds',
+          'water',
+          'crystals',
+          'weeklyScore',
+          'energyCount',
+          'completedZones',
+          'completedScenarioIds',
+          'lastCheckInDate',
+          'ownedWardrobeIds',
+          'equippedHat',
+          'equippedGlasses',
+          'equippedBoatId',
+          'equippedTitle',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'seeds',
+          'water',
+          'crystals',
+          'weeklyScore',
+          'energyCount',
+          'completedZones',
+          'completedScenarioIds',
+          'lastCheckInDate',
+          'ownedWardrobeIds',
+          'equippedHat',
+          'equippedGlasses',
+          'equippedBoatId',
+          'equippedTitle',
+          'preferredPortal',
+          'joinedClassId',
+          'joinedClassName',
+          'studentCode',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidString(data.displayName, 1, 80)
+        && data.seeds is int && data.seeds >= 0 && data.seeds <= 100000
+        && data.water is int && data.water >= 0 && data.water <= 100000
+        && data.crystals is int && data.crystals >= 0 && data.crystals <= 100000
+        && data.weeklyScore is int && data.weeklyScore >= 0 && data.weeklyScore <= 1000000
+        && data.energyCount is int && data.energyCount >= 0 && data.energyCount <= 50
+        && isValidBoundedList(data.completedZones, 60)
+        && isValidBoundedList(data.completedScenarioIds, 60)
+        && isValidString(data.lastCheckInDate, 0, 20)
+        && isValidBoundedList(data.ownedWardrobeIds, 30)
+        && data.equippedHat is bool
+        && data.equippedGlasses is bool
+        && isValidString(data.equippedBoatId, 1, 40)
+        && isValidString(data.equippedTitle, 1, 60)
+        && (!('preferredPortal' in data) || data.preferredPortal in ['student', 'teacher'])
+        && (!('joinedClassId' in data) || isValidString(data.joinedClassId, 0, 128))
+        && (!('joinedClassName' in data) || isValidString(data.joinedClassName, 0, 60))
+        && (!('studentCode' in data) || isValidString(data.studentCode, 0, 30))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'equippedTitle', 'weeklyScore', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'equippedTitle', 'weeklyScore', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.equippedTitle, 1, 60)
+        && data.weeklyScore is int && data.weeklyScore >= 0 && data.weeklyScore <= 1000000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDiaryRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'title', 'pillar', 'date', 'reflection', 'impactScore', 'pointsEarned', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'title', 'pillar', 'date', 'reflection', 'impactScore', 'pointsEarned', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidString(data.title, 1, 160)
+        && data.pillar in ['ethics', 'law', 'economy', 'digital']
+        && isValidString(data.date, 1, 20)
+        && isValidString(data.reflection, 1, 1000)
+        && data.impactScore is int && data.impactScore >= 1 && data.impactScore <= 5
+        && data.pointsEarned is int && data.pointsEarned >= 0 && data.pointsEarned <= 100
+        && data.createdAt == request.time;
+    }
+
+    function isValidCompanionRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'role', 'contact', 'canViewDiary', 'canSendNotes', 'weeklyDigest', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'name', 'role', 'contact', 'canViewDiary', 'canSendNotes', 'weeklyDigest', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidString(data.name, 1, 80)
+        && data.role in ['Phụ huynh', 'Giáo viên', 'Bạn đồng hành']
+        && isValidString(data.contact, 1, 120)
+        && data.canViewDiary is bool
+        && data.canSendNotes is bool
+        && data.weeklyDigest is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCompanionNoteRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'author', 'role', 'date', 'message', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'author', 'role', 'date', 'message', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidString(data.author, 1, 80)
+        && isValidString(data.role, 1, 50)
+        && isValidString(data.date, 1, 20)
+        && isValidString(data.message, 1, 600)
+        && data.createdAt == request.time;
+    }
+
+    function isValidClassroom(data, classId) {
+      return data.keys().hasAll(['classId', 'teacherUid', 'teacherName', 'className', 'grade', 'classCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['classId', 'teacherUid', 'teacherName', 'className', 'grade', 'classCode', 'coTeacherEmails', 'teacherSignatureData', 'createdAt', 'updatedAt'])
+        && isValidId(data.classId)
+        && data.classId == classId
+        && isValidId(data.teacherUid)
+        && isValidString(data.teacherName, 1, 80)
+        && isValidString(data.className, 1, 60)
+        && data.grade in ['Lớp 6', 'Lớp 7', 'Lớp 8', 'Lớp 9', 'Lớp 10', 'Lớp 11', 'Lớp 12']
+        && isValidClassCode(data.classCode)
+        && (!('coTeacherEmails' in data) || isValidEmailList(data.coTeacherEmails, 15))
+        && (!('teacherSignatureData' in data) || (isValidString(data.teacherSignatureData, 0, 65000) && (data.teacherSignatureData == '' || data.teacherSignatureData.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'))))
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidClassCodeLookup(data, classCode) {
+      return data.keys().hasAll(['classCode', 'classId', 'className', 'grade', 'teacherUid', 'teacherName', 'createdAt'])
+        && data.keys().hasOnly(['classCode', 'classId', 'className', 'grade', 'teacherUid', 'teacherName', 'createdAt'])
+        && isValidClassCode(data.classCode)
+        && data.classCode == classCode
+        && isValidId(data.classId)
+        && isValidString(data.className, 1, 60)
+        && data.grade in ['Lớp 6', 'Lớp 7', 'Lớp 8', 'Lớp 9', 'Lớp 10', 'Lớp 11', 'Lớp 12']
+        && isValidId(data.teacherUid)
+        && isValidString(data.teacherName, 1, 80)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRosterStudent(data, classId, studentId) {
+      return data.keys().hasAll(['studentId', 'classId', 'teacherUid', 'studentCode', 'fullName', 'email', 'note', 'teacherStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'classId', 'teacherUid', 'studentCode', 'fullName', 'email', 'note', 'teacherStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.studentId)
+        && data.studentId == studentId
+        && isValidId(data.classId)
+        && data.classId == classId
+        && isValidId(data.teacherUid)
+        && isValidString(data.studentCode, 1, 30)
+        && isValidString(data.fullName, 1, 80)
+        && isValidString(data.email, 0, 120)
+        && isValidString(data.note, 0, 240)
+        && data.teacherStatus in ['Bình thường', 'Tích cực', 'Cần nhắc nhở']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidClassMemberProgress(data, classId, memberUid) {
+      return data.keys().hasAll([
+          'uid',
+          'classId',
+          'teacherUid',
+          'displayName',
+          'studentCode',
+          'equippedTitle',
+          'weeklyScore',
+          'completedZonesCount',
+          'completedScenariosCount',
+          'diaryCount',
+          'joinedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'classId',
+          'teacherUid',
+          'displayName',
+          'studentCode',
+          'equippedTitle',
+          'weeklyScore',
+          'completedZonesCount',
+          'completedScenariosCount',
+          'diaryCount',
+          'joinedAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == memberUid
+        && isValidId(data.classId)
+        && data.classId == classId
+        && isValidId(data.teacherUid)
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.studentCode, 0, 30)
+        && isValidString(data.equippedTitle, 1, 60)
+        && data.weeklyScore is int && data.weeklyScore >= 0 && data.weeklyScore <= 1000000
+        && data.completedZonesCount is int && data.completedZonesCount >= 0 && data.completedZonesCount <= 100
+        && data.completedScenariosCount is int && data.completedScenariosCount >= 0 && data.completedScenariosCount <= 100
+        && data.diaryCount is int && data.diaryCount >= 0 && data.diaryCount <= 1000
+        && data.joinedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // Private User Progress & Subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProgress(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProgress(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'seeds',
+          'water',
+          'crystals',
+          'weeklyScore',
+          'energyCount',
+          'completedZones',
+          'completedScenarioIds',
+          'lastCheckInDate',
+          'ownedWardrobeIds',
+          'equippedHat',
+          'equippedGlasses',
+          'equippedBoatId',
+          'equippedTitle',
+          'preferredPortal',
+          'joinedClassId',
+          'joinedClassName',
+          'studentCode',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /diary/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidDiaryRecord(incoming(), userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+
+      match /companions/{companionId} {
+        allow get: if isValidId(userId) && isValidId(companionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(companionId)
+          && isOwner(userId)
+          && isValidCompanionRecord(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(companionId)
+          && isOwner(userId)
+          && isValidCompanionRecord(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'canViewDiary',
+            'canSendNotes',
+            'weeklyDigest'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(companionId) && isOwner(userId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidCompanionNoteRecord(incoming(), userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+    }
+
+    // Public Non-PII Class Weekly Leaderboard
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isVerified();
+      allow list: if isVerified() && resource.data.weeklyScore >= 0;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'equippedTitle',
+          'weeklyScore',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Classrooms owned by teachers (supports co-teacher collaboration via coTeacherEmails)
+    match /classes/{classId} {
+      allow get: if isValidId(classId) && isVerified();
+      allow list: if isVerified() && (
+        resource.data.teacherUid == request.auth.uid
+        || (
+          'coTeacherEmails' in resource.data
+          && request.auth.token.email != null
+          && request.auth.token.email.lower() in resource.data.coTeacherEmails
+        )
+        || isAdmin()
+      );
+      allow create: if isValidId(classId)
+        && isAdmin()
+        && isValidClassroom(incoming(), classId)
+        && incoming().teacherUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(classId)
+        && isVerified()
+        && isValidClassroom(incoming(), classId)
+        && incoming().classId == existing().classId
+        && incoming().teacherUid == existing().teacherUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            (existing().teacherUid == request.auth.uid || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'className',
+              'grade',
+              'teacherName',
+              'coTeacherEmails',
+              'teacherSignatureData',
+              'updatedAt'
+            ])
+          )
+          || (
+            isClassTeacher(classId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'teacherSignatureData',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(classId)
+        && isAdmin();
+
+      // Uploaded Student Roster (accessible to owner teacher, co-teachers, or admin)
+      match /students/{studentId} {
+        allow get: if isValidId(classId)
+          && isValidId(studentId)
+          && (isClassTeacher(classId) || isAdmin());
+        allow list: if isValidId(classId)
+          && isVerified()
+          && (resource.data.teacherUid == request.auth.uid || isClassTeacher(classId) || isAdmin());
+        allow create: if isValidId(classId)
+          && isValidId(studentId)
+          && isVerified()
+          && isValidRosterStudent(incoming(), classId, studentId)
+          && incoming().createdAt == request.time
+          && (isClassTeacher(classId) || isAdmin())
+          && incoming().teacherUid == get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid;
+        allow update: if isValidId(classId)
+          && isValidId(studentId)
+          && isVerified()
+          && isValidRosterStudent(incoming(), classId, studentId)
+          && (isClassTeacher(classId) || isAdmin())
+          && incoming().studentId == existing().studentId
+          && incoming().classId == existing().classId
+          && incoming().teacherUid == existing().teacherUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentCode',
+            'fullName',
+            'email',
+            'note',
+            'teacherStatus',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(classId)
+          && isValidId(studentId)
+          && (isClassTeacher(classId) || isAdmin());
+      }
+
+      // Live Non-PII Student Progress Cards inside Classroom
+      match /members/{memberUid} {
+        allow get: if isValidId(classId)
+          && isValidId(memberUid)
+          && (isOwner(memberUid) || isClassTeacher(classId) || isAdmin());
+        allow list: if isValidId(classId)
+          && isVerified()
+          && (resource.data.teacherUid == request.auth.uid || resource.data.uid == request.auth.uid || isClassTeacher(classId) || isAdmin());
+        allow create: if isValidId(classId)
+          && isValidId(memberUid)
+          && isOwner(memberUid)
+          && isValidClassMemberProgress(incoming(), classId, memberUid)
+          && incoming().joinedAt == request.time
+          && exists(/databases/$(database)/documents/classes/$(classId))
+          && incoming().teacherUid == get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid;
+        allow update: if isValidId(classId)
+          && isValidId(memberUid)
+          && isOwner(memberUid)
+          && isValidClassMemberProgress(incoming(), classId, memberUid)
+          && incoming().uid == existing().uid
+          && incoming().classId == existing().classId
+          && incoming().teacherUid == existing().teacherUid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'studentCode',
+            'equippedTitle',
+            'weeklyScore',
+            'completedZonesCount',
+            'completedScenariosCount',
+            'diaryCount',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(classId)
+          && isValidId(memberUid)
+          && (isOwner(memberUid) || isClassTeacher(classId) || isAdmin());
+      }
+    }
+
+    // Direct lookup by uppercase class join code (get-only, zero list scraping)
+    match /classCodes/{classCode} {
+      allow get: if isValidClassCode(classCode) && isVerified();
+      allow list: if false;
+      allow create: if isValidClassCode(classCode)
+        && isAdmin()
+        && isValidClassCodeLookup(incoming(), classCode)
+        && incoming().teacherUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/classes/$(incoming().classId))
+        && getAfter(/databases/$(database)/documents/classes/$(incoming().classId)).data.teacherUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/classes/$(incoming().classId)).data.classCode == classCode;
+      allow update: if isValidClassCode(classCode)
+        && isVerified()
+        && isValidClassCodeLookup(incoming(), classCode)
+        && (existing().teacherUid == request.auth.uid || isAdmin())
+        && incoming().classCode == existing().classCode
+        && incoming().classId == existing().classId
+        && incoming().teacherUid == existing().teacherUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['teacherName', 'className', 'grade']);
+      allow delete: if isValidClassCode(classCode)
+        && isAdmin();
+    }
+
+    // CIVORA GDCD 7 validation helpers
+    function isValidCivoraWorkspace(data) {
+      return data.keys().hasAll([
+          'realms',
+          'lessons',
+          'questions',
+          'assignments',
+          'classes',
+          'shopItems',
+          'leaderboardEnabled',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'realms',
+          'lessons',
+          'questions',
+          'assignments',
+          'classes',
+          'shopItems',
+          'leaderboardEnabled',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.realms is list && data.realms.size() <= 40
+        && data.lessons is list && data.lessons.size() <= 80
+        && data.questions is list && data.questions.size() <= 600
+        && data.assignments is list && data.assignments.size() <= 100
+        && data.classes is list && data.classes.size() <= 40
+        && data.shopItems is list && data.shopItems.size() <= 80
+        && data.leaderboardEnabled is bool
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPersonalIsland(island) {
+      return island is map
+        && island.keys().hasAll(['islandName', 'theme', 'placements'])
+        && island.keys().hasOnly(['islandName', 'theme', 'placements'])
+        && isValidString(island.islandName, 1, 60)
+        && island.theme in ['emerald', 'sakura', 'coastal']
+        && island.placements is list
+        && island.placements.size() <= 12;
+    }
+
+    function isValidCivoraStudent(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'studentName',
+          'classId',
+          'className',
+          'avatarId',
+          'coins',
+          'xp',
+          'weeklyXp',
+          'unlockedRealmIds',
+          'completedLessonIds',
+          'completedPracticeRealmIds',
+          'completedPracticalRealmIds',
+          'completedGateRealmIds',
+          'claimedRewardKeys',
+          'earnedBadgeIds',
+          'ownedItemIds',
+          'equippedOutfitId',
+          'equippedAccessoryId',
+          'equippedRoomId',
+          'coinHistory',
+          'submissions',
+          'practicalSubmissions',
+          'dailyCheckInDate',
+          'currentMapRealmId',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'studentName',
+          'classId',
+          'className',
+          'avatarId',
+          'coins',
+          'xp',
+          'weeklyXp',
+          'unlockedRealmIds',
+          'completedLessonIds',
+          'completedPracticeRealmIds',
+          'completedPracticalRealmIds',
+          'completedGateRealmIds',
+          'claimedRewardKeys',
+          'earnedBadgeIds',
+          'ownedItemIds',
+          'equippedOutfitId',
+          'equippedAccessoryId',
+          'equippedRoomId',
+          'coinHistory',
+          'submissions',
+          'practicalSubmissions',
+          'dailyCheckInDate',
+          'currentMapRealmId',
+          'personalIsland',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidString(data.studentName, 1, 80)
+        && isValidString(data.classId, 1, 64)
+        && isValidString(data.className, 1, 40)
+        && isValidString(data.avatarId, 1, 60)
+        && data.coins is int && data.coins >= 0 && data.coins <= 500000
+        && data.xp is int && data.xp >= 0 && data.xp <= 500000
+        && data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 500000
+        && isValidBoundedList(data.unlockedRealmIds, 40)
+        && isValidBoundedList(data.completedLessonIds, 80)
+        && isValidBoundedList(data.completedPracticeRealmIds, 40)
+        && isValidBoundedList(data.completedPracticalRealmIds, 40)
+        && isValidBoundedList(data.completedGateRealmIds, 40)
+        && isValidBoundedList(data.claimedRewardKeys, 200)
+        && isValidBoundedList(data.earnedBadgeIds, 30)
+        && isValidBoundedList(data.ownedItemIds, 80)
+        && isValidString(data.equippedOutfitId, 0, 60)
+        && isValidString(data.equippedAccessoryId, 0, 60)
+        && isValidString(data.equippedRoomId, 0, 60)
+        && data.coinHistory is list && data.coinHistory.size() <= 60
+        && data.submissions is list && data.submissions.size() <= 80
+        && data.practicalSubmissions is list && data.practicalSubmissions.size() <= 40
+        && isValidString(data.dailyCheckInDate, 0, 20)
+        && isValidString(data.currentMapRealmId, 0, 60)
+        && (!('personalIsland' in data) || isValidPersonalIsland(data.personalIsland))
+        && data.updatedAt == request.time;
+    }
+
+    // CIVORA GDCD 7 shared workspace (verified users can get; admin only can write)
+    match /civoraWorkspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isVerified();
+      allow list: if false;
+      allow create, update: if isValidId(workspaceId)
+        && isAdmin()
+        && isValidCivoraWorkspace(incoming());
+      allow delete: if false;
+    }
+
+    // CIVORA GDCD 7 private student journey progress
+    match /civoraStudents/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidCivoraStudent(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidCivoraStudent(incoming(), userId)
+        && incoming().uid == existing().uid;
+      allow delete: if false;
+    }
+  }
+}

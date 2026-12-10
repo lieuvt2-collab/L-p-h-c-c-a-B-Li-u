@@ -1,0 +1,333 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Private learner progress, resources, wardrobe state, and optional class link for Quần đảo Hạt Mầm GDCD.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "seeds": { "type": "integer" },
+        "water": { "type": "integer" },
+        "crystals": { "type": "integer" },
+        "weeklyScore": { "type": "integer" },
+        "energyCount": { "type": "integer" },
+        "completedZones": { "type": "array" },
+        "completedScenarioIds": { "type": "array" },
+        "lastCheckInDate": { "type": "string", "maxLength": 20 },
+        "ownedWardrobeIds": { "type": "array" },
+        "equippedHat": { "type": "boolean" },
+        "equippedGlasses": { "type": "boolean" },
+        "equippedBoatId": { "type": "string", "maxLength": 40 },
+        "equippedTitle": { "type": "string", "maxLength": 60 },
+        "preferredPortal": { "type": "string", "enum": ["student", "teacher"] },
+        "joinedClassId": { "type": "string", "maxLength": 128 },
+        "joinedClassName": { "type": "string", "maxLength": 60 },
+        "studentCode": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "seeds",
+        "water",
+        "crystals",
+        "weeklyScore",
+        "energyCount",
+        "completedZones",
+        "completedScenarioIds",
+        "lastCheckInDate",
+        "ownedWardrobeIds",
+        "equippedHat",
+        "equippedGlasses",
+        "equippedBoatId",
+        "equippedTitle",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII weekly ranking score for classmates.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "equippedTitle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "weeklyScore": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "equippedTitle", "weeklyScore", "updatedAt"]
+    },
+    "DiaryRecord": {
+      "title": "DiaryRecord",
+      "description": "Student civic action diary entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "pillar": { "type": "string", "enum": ["ethics", "law", "economy", "digital"] },
+        "date": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "reflection": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "impactScore": { "type": "integer" },
+        "pointsEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "pillar", "date", "reflection", "impactScore", "pointsEarned", "createdAt"]
+    },
+    "CompanionRecord": {
+      "title": "CompanionRecord",
+      "description": "Family, teacher, or peer companion entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["Phụ huynh", "Giáo viên", "Bạn đồng hành"] },
+        "contact": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "canViewDiary": { "type": "boolean" },
+        "canSendNotes": { "type": "boolean" },
+        "weeklyDigest": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "role", "contact", "canViewDiary", "canSendNotes", "weeklyDigest", "createdAt"]
+    },
+    "CompanionNoteRecord": {
+      "title": "CompanionNoteRecord",
+      "description": "Encouragement note stored in user companion wall.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "author": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "author", "role", "date", "message", "createdAt"]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "GDCD Classroom created and managed by a teacher.",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "grade": { "type": "string", "enum": ["Lớp 6", "Lớp 7", "Lớp 8", "Lớp 9", "Lớp 10", "Lớp 11", "Lớp 12"] },
+        "classCode": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "coTeacherEmails": { "type": "array", "description": "List of co-teacher Google emails authorized to manage this class." },
+        "teacherSignatureData": { "type": "string", "maxLength": 65000, "description": "Optional base64 image data URL of the class subject teacher signature for certificates." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classId", "teacherUid", "teacherName", "className", "grade", "classCode", "createdAt", "updatedAt"]
+    },
+    "ClassCodeLookup": {
+      "title": "ClassCodeLookup",
+      "description": "Non-PII class join code directory mapping uppercase join code to class metadata.",
+      "type": "object",
+      "properties": {
+        "classCode": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "className": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "grade": { "type": "string", "enum": ["Lớp 6", "Lớp 7", "Lớp 8", "Lớp 9", "Lớp 10", "Lớp 11", "Lớp 12"] },
+        "teacherUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classCode", "classId", "className", "grade", "teacherUid", "teacherName", "createdAt"]
+    },
+    "RosterStudent": {
+      "title": "RosterStudent",
+      "description": "Teacher-uploaded student roster row inside a classroom (PII restricted to teacher owner).",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 240 },
+        "teacherStatus": { "type": "string", "enum": ["Bình thường", "Tích cực", "Cần nhắc nhở"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "classId", "teacherUid", "studentCode", "fullName", "email", "note", "teacherStatus", "createdAt", "updatedAt"]
+    },
+    "ClassMemberProgress": {
+      "title": "ClassMemberProgress",
+      "description": "Non-PII live academic progress card synced by an enrolled student for teacher monitoring.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "studentCode": { "type": "string", "maxLength": 30 },
+        "equippedTitle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "weeklyScore": { "type": "integer" },
+        "completedZonesCount": { "type": "integer" },
+        "completedScenariosCount": { "type": "integer" },
+        "diaryCount": { "type": "integer" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "classId",
+        "teacherUid",
+        "displayName",
+        "studentCode",
+        "equippedTitle",
+        "weeklyScore",
+        "completedZonesCount",
+        "completedScenariosCount",
+        "diaryCount",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "CivoraWorkspace": {
+      "title": "CivoraWorkspace",
+      "description": "Shared GDCD 7 world realms, lessons, question bank, assignments, classes, shop items, and leaderboard toggle.",
+      "type": "object",
+      "properties": {
+        "realms": { "type": "array" },
+        "lessons": { "type": "array" },
+        "questions": { "type": "array" },
+        "assignments": { "type": "array" },
+        "classes": { "type": "array" },
+        "shopItems": { "type": "array" },
+        "leaderboardEnabled": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "realms",
+        "lessons",
+        "questions",
+        "assignments",
+        "classes",
+        "shopItems",
+        "leaderboardEnabled",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "CivoraStudent": {
+      "title": "CivoraStudent",
+      "description": "Individual student GDCD 7 journey progress, coins, XP, badges, shop inventory, and quiz submissions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "avatarId": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "coins": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "unlockedRealmIds": { "type": "array" },
+        "completedLessonIds": { "type": "array" },
+        "completedPracticeRealmIds": { "type": "array" },
+        "completedPracticalRealmIds": { "type": "array" },
+        "completedGateRealmIds": { "type": "array" },
+        "claimedRewardKeys": { "type": "array" },
+        "earnedBadgeIds": { "type": "array" },
+        "ownedItemIds": { "type": "array" },
+        "equippedOutfitId": { "type": "string", "maxLength": 60 },
+        "equippedAccessoryId": { "type": "string", "maxLength": 60 },
+        "equippedRoomId": { "type": "string", "maxLength": 60 },
+        "coinHistory": { "type": "array" },
+        "submissions": { "type": "array" },
+        "practicalSubmissions": { "type": "array" },
+        "dailyCheckInDate": { "type": "string", "maxLength": 20 },
+        "currentMapRealmId": { "type": "string", "maxLength": 60 },
+        "personalIsland": {
+          "type": "object",
+          "description": "Student's customizable 3D personal island name, biome theme, and placed structures (max 12).",
+          "properties": {
+            "islandName": { "type": "string", "minLength": 1, "maxLength": 60 },
+            "theme": { "type": "string", "enum": ["emerald", "sakura", "coastal"] },
+            "placements": { "type": "array" }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "studentName",
+        "classId",
+        "className",
+        "avatarId",
+        "coins",
+        "xp",
+        "weeklyXp",
+        "unlockedRealmIds",
+        "completedLessonIds",
+        "completedPracticeRealmIds",
+        "completedPracticalRealmIds",
+        "completedGateRealmIds",
+        "claimedRewardKeys",
+        "earnedBadgeIds",
+        "ownedItemIds",
+        "equippedOutfitId",
+        "equippedAccessoryId",
+        "equippedRoomId",
+        "coinHistory",
+        "submissions",
+        "practicalSubmissions",
+        "dailyCheckInDate",
+        "currentMapRealmId",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Private learner progress and island state owned by userId."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII weekly ranking record owned by userId."
+    },
+    "/users/{userId}/diary/{entryId}": {
+      "schema": { "$ref": "#/entities/DiaryRecord" },
+      "description": "Good deeds diary subcollection owned by userId."
+    },
+    "/users/{userId}/companions/{companionId}": {
+      "schema": { "$ref": "#/entities/CompanionRecord" },
+      "description": "Family and teacher companions subcollection owned by userId."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/CompanionNoteRecord" },
+      "description": "Encouragement wall notes subcollection owned by userId."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/Classroom" },
+      "description": "Classrooms owned and managed by teachers."
+    },
+    "/classCodes/{classCode}": {
+      "schema": { "$ref": "#/entities/ClassCodeLookup" },
+      "description": "Direct lookup table from uppercase join code to classroom metadata."
+    },
+    "/classes/{classId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/RosterStudent" },
+      "description": "Uploaded student roster records strictly accessible to the owning teacher."
+    },
+    "/classes/{classId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ClassMemberProgress" },
+      "description": "Enrolled student progress summaries readable by owning teacher and the member student."
+    },
+    "/civoraWorkspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/CivoraWorkspace" },
+      "description": "CIVORA GDCD 7 shared workspace readable by verified users and writable by admin."
+    },
+    "/civoraStudents/{userId}": {
+      "schema": { "$ref": "#/entities/CivoraStudent" },
+      "description": "CIVORA GDCD 7 private student journey progress owned by userId."
+    }
+  }
+}

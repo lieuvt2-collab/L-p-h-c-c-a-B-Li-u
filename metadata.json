@@ -1,0 +1,8 @@
+{
+  "name": "Hạt Mầm Công Dân",
+  "description": "Nền tảng gieo mầm nhân cách, nhật ký việc tốt, thực hành tình huống và thư viện kiến thức pháp luật môn Giáo dục Công dân.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
